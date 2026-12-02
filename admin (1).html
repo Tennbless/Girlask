@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Chat inbox | Girl, Why Did You Not Just Ask Me?</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#04130f;--ink2:#08201a;--wine2:#0a3328;--gold:#e2b857;--gold2:#f6dc8e;--cream:#f4efe0;--aqua:#4cc3f5;--mute:#b4c9bc;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--cream);font:17px/1.55 'Jost',sans-serif}
+h1,h2{font-family:'Cormorant Garamond',serif;color:var(--gold2);margin:0}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid rgba(226,184,87,.3)}
+.btn{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#04130f;border:0;padding:10px 18px;font:600 15px 'Jost',sans-serif;cursor:pointer;border-radius:2px}
+.btn.g{background:none;color:var(--gold2);border:1px solid var(--gold)}.btn:disabled{opacity:.6}
+.hidden{display:none!important}
+.card{max-width:420px;margin:60px auto;padding:28px;border:1px solid rgba(226,184,87,.5);background:var(--wine2)}
+label{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--aqua);margin:14px 0 6px}
+input,textarea{width:100%;padding:11px 13px;background:var(--ink);color:var(--cream);border:1px solid rgba(226,184,87,.5);font:17px 'Jost',sans-serif}
+.layout{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 61px)}
+#list{overflow:auto;border-right:1px solid rgba(226,184,87,.3)}
+.t{padding:14px 18px;border-bottom:1px solid rgba(226,184,87,.15);cursor:pointer;width:100%;text-align:left;background:none;color:var(--cream);border-left:0;border-right:0;border-top:0;font:inherit}
+.t.on,.t:hover{background:var(--wine2)}.t small{display:block;color:var(--mute)}.t .new{color:var(--gold);font-size:12px;letter-spacing:.18em;text-transform:uppercase}
+#pane{display:flex;flex-direction:column;min-width:0}#msgs{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:75%;padding:10px 14px;border:1px solid rgba(226,184,87,.35);background:var(--wine2);white-space:pre-wrap;overflow-wrap:anywhere}
+.m.v{align-self:flex-start}.m.o{align-self:flex-end;background:#0c3a5c}.m.b{align-self:flex-start;opacity:.7;font-style:italic}
+.m small{display:block;color:var(--mute);font-size:12px}
+#rf{display:flex;gap:10px;padding:12px;border-top:1px solid rgba(226,184,87,.3)}#rf textarea{height:48px;resize:none}
+.empty{padding:30px;color:var(--mute)}.msg{color:var(--gold2);min-height:22px;margin-top:10px}
+@media(max-width:760px){.layout{grid-template-columns:1fr;height:auto}#list{max-height:38vh;border-right:0;border-bottom:1px solid rgba(226,184,87,.3)}#pane{height:60vh}}
+</style></head><body>
+<div class="bar"><h1>Chat inbox</h1><button class="btn g hidden" id="out">Log out</button></div>
+<div id="gate" class="card"><h2>Admin login</h2>
+ <form id="lf"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+ <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+ <button class="btn" style="margin-top:18px;width:100%" type="submit">Log in</button><p class="msg" id="gm" role="status"></p></form></div>
+<div id="app" class="layout hidden"><div id="list"></div>
+ <div id="pane"><div id="msgs"><p class="empty">Pick a conversation.</p></div>
+ <form id="rf" class="hidden"><label for="rb" style="display:none">Reply</label><textarea id="rb" maxlength="1000" placeholder="Type your reply" required></textarea><button class="btn" type="submit">Send</button></form></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var SUPA={URL:"https://kosqflmclgcqducyhafp.supabase.co",KEY:"sb_publishable_i9MieaJffsgewx35yMUO3Q_HW08mdoT"};
+(function(){
+var $=function(i){return document.getElementById(i)};
+if(typeof supabase==='undefined'||SUPA.URL.indexOf('YOUR-PROJECT')>=0){$('gm').textContent='Paste your Supabase project URL into this file first.';return}
+var db=supabase.createClient(SUPA.URL,SUPA.KEY),cur=null,timer=null;
+function ui(on){$('gate').classList.toggle('hidden',on);$('app').classList.toggle('hidden',!on);$('out').classList.toggle('hidden',!on)}
+async function start(){var s=await db.auth.getSession();if(!s.data.session){ui(false);return}
+ var a=await db.rpc('is_admin');if(a.data!==true){await db.auth.signOut();ui(false);$('gm').textContent='This account is not an admin.';return}
+ ui(true);await loadList();clearInterval(timer);timer=setInterval(function(){if(!document.hidden){loadList();if(cur)loadMsgs()}},5000)}
+$('lf').onsubmit=async function(e){e.preventDefault();$('gm').textContent='Signing in\u2026';
+ var r=await db.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+ if(r.error){$('gm').textContent='Email or password is incorrect.';return}$('gm').textContent='';start()};
+$('out').onclick=async function(){clearInterval(timer);await db.auth.signOut();cur=null;ui(false)};
+function when(t){return new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+async function loadList(){var t=await db.from('chat_threads').select('id,last_message_at,last_sender').order('last_message_at',{ascending:false}).limit(60);
+ var box=$('list');box.innerHTML='';if(!t.data||!t.data.length){box.innerHTML='<p class="empty">No conversations yet.</p>';return}
+ var ids=t.data.map(function(x){return x.id}),m=await db.from('chat_messages').select('thread_id,body,sender,id').in('thread_id',ids).order('id',{ascending:false}).limit(400),last={};
+ (m.data||[]).forEach(function(x){if(!last[x.thread_id]&&x.sender!=='bot')last[x.thread_id]=x.body});
+ t.data.forEach(function(x){var b=document.createElement('button');b.className='t'+(x.id===cur?' on':'');b.type='button';
+  var n=document.createElement('span');n.className='new';n.textContent=x.last_sender==='visitor'?'Needs reply':'';
+  var p=document.createElement('div');p.textContent=(last[x.id]||'').slice(0,70);var d=document.createElement('small');d.textContent=when(x.last_message_at);
+  b.append(n,p,d);b.onclick=function(){cur=x.id;$('rf').classList.remove('hidden');loadMsgs();loadList()};box.appendChild(b)})}
+async function loadMsgs(){var r=await db.from('chat_messages').select('*').eq('thread_id',cur).order('id'),box=$('msgs'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+ box.innerHTML='';(r.data||[]).forEach(function(x){var d=document.createElement('div');d.className='m '+(x.sender==='visitor'?'v':x.sender==='owner'?'o':'b');
+  d.textContent=x.body;var s=document.createElement('small');s.textContent=(x.sender==='bot'?'Auto reply':x.sender==='owner'?'You':'Visitor')+' \u00b7 '+when(x.created_at);d.prepend(s);box.appendChild(d)});
+ if(atEnd)box.scrollTop=box.scrollHeight}
+$('rf').onsubmit=async function(e){e.preventDefault();var t=$('rb').value.trim();if(!t||!cur)return;
+ var r=await db.rpc('chat_reply',{p_thread:cur,p_body:t});if(r.error){alert('Could not send the reply.');return}$('rb').value='';await loadMsgs();$('msgs').scrollTop=1e9;loadList()};
+start();
+})();
+</script></body></html>
